@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Enzyme Kinetics Laboratory</title>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #10b981;
+            --danger: #ef4444;
+            --dark: #1e293b;
+            --light: #f8fafc;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light);
+            color: var(--dark);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+        header {
+            background: var(--dark);
+            color: white;
+            padding: 2rem;
+            text-align: center;
+        }
+        h1 { margin: 0; font-weight: 300; letter-spacing: 1px; }
+        .subtitle { opacity: 0.8; font-size: 0.9rem; }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* --- Controls Section --- */
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+            border-left: 5px solid var(--primary);
+        }
+        .control-group { display: flex; flex-direction: column; }
+        label { font-weight: 600; font-size: 0.9rem; margin-bottom: 5px; }
+        input[type="range"] { width: 100%; cursor: pointer; }
+        select { padding: 8px; border-radius: 6px; border: 1px solid #ccc; }
+        .val-display { font-family: monospace; color: var(--primary); font-weight: bold; }
+
+        /* --- Graphs Section --- */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+        .chart-card {
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+        .chart-card h3 { margin-top: 0; font-size: 1.1rem; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; }
+        canvas {
+            width: 100%;
+            height: 300px;
+            background: #fff;
+            cursor: crosshair;
+        }
+        .legend {
+            font-size: 0.8rem;
+            margin-top: 10px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+        .dot { width: 10px; height: 10px; display: inline-block; border-radius: 50%; margin-right: 5px; }
+
+        /* --- Educational Content --- */
+        .content-section {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+        }
+        h2 { color: var(--primary); border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; }
+        h3 { color: var(--dark); margin-top: 25px; }
+        .equation-box {
+            background: #f1f5f9;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            text-align: center;
+            margin: 20px 0;
+            border: 1px solid #cbd5e1;
+        }
+        .highlight-box {
+            background-color: #ecfdf5;
+            border-left: 4px solid var(--secondary);
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .info-tag {
+            background: var(--primary);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            vertical-align: middle;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Enzyme Kinetics Laboratory</h1>
+    <div class="subtitle">Interactive Simulation & Comprehensive Guide</div>
+</header>
+
+<div class="container">
+
+    <div class="controls">
+        <div class="control-group">
+            <label>Inhibition Type</label>
+            <select id="inhibitionType" onchange="update()">
+                <option value="none">No Inhibitor</option>
+                <option value="competitive">Competitive</option>
+                <option value="uncompetitive">Uncompetitive</option>
+                <option value="noncompetitive">Non-Competitive</option>
+                <option value="mixed">Mixed</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>Vmax (Max Velocity) <span class="val-display" id="vmaxVal">100</span></label>
+            <input type="range" id="vmax" min="10" max="200" value="100" oninput="update()">
+        </div>
+        <div class="control-group">
+            <label>Km (Michaelis Constant) <span class="val-display" id="kmVal">20</span></label>
+            <input type="range" id="km" min="5" max="100" value="20" oninput="update()">
+        </div>
+        <div class="control-group">
+            <label>[I] (Inhibitor Conc.) <span class="val-display" id="iVal">0</span></label>
+            <input type="range" id="concI" min="0" max="50" step="1" value="0" oninput="update()">
+        </div>
+        <div class="control-group">
+            <label>Ki (Inhibitor Constant) <span class="val-display" id="kiVal">10</span></label>
+            <input type="range" id="ki" min="1" max="50" value="10" oninput="update()">
+        </div>
+    </div>
+
+    <div class="charts-grid">
+        <div class="chart-card">
+            <h3>Michaelis-Menten Plot <span style="font-size:0.8em; font-weight:normal">(v vs [S])</span></h3>
+            <canvas id="mmCanvas"></canvas>
+            <div class="legend">
+                <span><span class="dot" style="background:#ccc;"></span>No Inhibitor</span>
+                <span><span class="dot" style="background:var(--primary);"></span>With Inhibitor</span>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <h3>Lineweaver-Burk Plot <span style="font-size:0.8em; font-weight:normal">(1/v vs 1/[S])</span></h3>
+            <canvas id="lbCanvas"></canvas>
+            <div class="legend">
+                <span>Look for the pivot point to identify inhibition type.</span>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <h3>Eadie-Hofstee Plot <span style="font-size:0.8em; font-weight:normal">(v vs v/[S])</span></h3>
+            <canvas id="ehCanvas"></canvas>
+            <div class="legend">
+                <span>Slope = -Km</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="content-section">
+        <h2>1. The Fundamentals & Derivations</h2>
+        
+        <h3>Michaelis-Menten Equation</h3>
+        <p>The bedrock of enzyme kinetics. It is derived from the "Steady State Assumption," which posits that the concentration of the Enzyme-Substrate complex \([ES]\) remains constant during the reaction.</p>
+        <p><strong>Reaction Scheme:</strong> \( E + S \underset{k_{-1}}{\overset{k_1}{\rightleftharpoons}} ES \xrightarrow{k_{cat}} E + P \)</p>
+        <div class="equation-box">
+            $$ v_0 = \frac{V_{max}[S]}{K_m + [S]} $$
+        </div>
+        <p>Where \(K_m = \frac{k_{-1} + k_{cat}}{k_1}\). This implies \(K_m\) is effectively the dissociation constant of the enzyme for the substrate when \(k_{cat} \ll k_{-1}\).</p>
+
+        <h3>Lineweaver-Burk (Double Reciprocal)</h3>
+        <p>Created to linearize the curved MM plot, making it easier to determine parameters manually (pre-computers).</p>
+        <p><strong>Derivation:</strong> Take the reciprocal of the MM equation:</p>
+        <div class="equation-box">
+            $$ \frac{1}{v_0} = \frac{K_m + [S]}{V_{max}[S]} = \frac{K_m}{V_{max}} \frac{1}{[S]} + \frac{1}{V_{max}} $$
+        </div>
+        <p>This matches the form \(y = mx + b\), where slope \(m = K_m/V_{max}\) and y-intercept \(b = 1/V_{max}\).</p>
+
+        <h3>Eadie-Hofstee Plot</h3>
+        <p>Often considered statistically superior to Lineweaver-Burk because it doesn't compress data points at high substrate concentrations.</p>
+        <div class="equation-box">
+            $$ v_0 = -K_m \left( \frac{v_0}{[S]} \right) + V_{max} $$
+        </div>
+        <p>Here, plotting \(v\) (y-axis) vs \(v/[S]\) (x-axis) gives a slope of \(-K_m\).</p>
+    </div>
+
+    <div class="content-section">
+        <h2>2. Modes of Inhibition (How the graphs change)</h2>
+        <p>Use the simulator above to visualize these effects.</p>
+        
+        <div class="highlight-box">
+            <strong>Competitive:</strong> Inhibitor resembles substrate and binds to the Active Site.
+            <ul>
+                <li><strong>Mechanism:</strong> Fights for the same chair.</li>
+                <li><strong>Effect:</strong> \(V_{max}\) stays same (can be overcome by more substrate). \(K_m\) increases (affinity appears lower).</li>
+                <li><strong>L-B Graph:</strong> Lines intersect at the Y-axis.</li>
+            </ul>
+        </div>
+
+        <div class="highlight-box">
+            <strong>Uncompetitive:</strong> Inhibitor binds ONLY to the Enzyme-Substrate complex (ES).
+            <ul>
+                <li><strong>Mechanism:</strong> Locks the substrate in the enzyme.</li>
+                <li><strong>Effect:</strong> \(V_{max}\) decreases. \(K_m\) decreases (affinity appears higher because ES is removed).</li>
+                <li><strong>L-B Graph:</strong> Parallel lines.</li>
+            </ul>
+        </div>
+
+        <div class="highlight-box">
+            <strong>Non-Competitive:</strong> Inhibitor binds to E or ES with equal affinity (Allosteric site).
+            <ul>
+                <li><strong>Mechanism:</strong> Turns off the enzyme regardless of substrate binding.</li>
+                <li><strong>Effect:</strong> \(V_{max}\) decreases. \(K_m\) remains unchanged.</li>
+                <li><strong>L-B Graph:</strong> Lines intersect at the X-axis.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="content-section">
+        <h2>3. Recent Breakthroughs (2024-2025) & Applications</h2>
+        
+        <h3>Recent Research <span class="info-tag">2025 Updates</span></h3>
+        <ul>
+            <li><strong>SNAr1.3 Enzyme (Jan 2025):</strong> Researchers engineered a new enzyme capable of "Nucleophilic Aromatic Substitution" (SNAr) with 160-fold higher activity than parent enzymes. This allows green chemistry manufacturing of pharmaceuticals in water rather than toxic solvents.</li>
+            <li><strong>Enzyme "Ensembles" (Stanford, Feb 2025):</strong> New X-ray studies proved that enzymes are not static structures (lock and key) but "conformational ensembles"—they shift between many shapes. Kinetics is now being modeled based on the probability of the enzyme being in a catalytic shape, rather than just geometric fit.</li>
+            <li><strong>DOMEK (Sep 2025):</strong> A new ultra-high-throughput method called "mRNA-display-based one-shot measurement of enzymatic kinetics." It allows scientists to measure kinetic parameters ($k_{cat}/K_m$) for over 200,000 potential substrates in a single experiment, revolutionizing how we find new drug targets.</li>
+        </ul>
+
+        <h3>Practical Bioengineering Applications</h3>
+        <ul>
+            <li><strong>Rational Drug Design:</strong> Most drugs are enzyme inhibitors. By determining if a disease enzyme is inhibited competitively or non-competitively, engineers design drugs that are either substrate mimics (e.g., Ibuprofen) or allosteric regulators.</li>
+            <li><strong>Biosensors:</strong> Engineering enzymes with specific $K_m$ values allows for sensors that detect glucose (diabetes management) or toxins at specific ranges.</li>
+            <li><strong>Metabolic Engineering:</strong> In producing biofuels, engineers tweak the $K_m$ of enzymes in yeast to ensure the pathway flows efficiently without "traffic jams" (intermediate accumulation).</li>
+        </ul>
+    </div>
+
+</div>
+
+<script>
+    // --- Canvas Setup ---
+    const mmCtx = document.getElementById('mmCanvas').getContext('2d');
+    const lbCtx = document.getElementById('lbCanvas').getContext('2d');
+    const ehCtx = document.getElementById('ehCanvas').getContext('2d');
+
+    // --- State Variables ---
+    let params = {
+        vmax: 100,
+        km: 20,
+        i: 0,
+        ki: 10,
+        type: 'none'
+    };
+
+    function update() {
+        // Update params from DOM
+        params.vmax = parseFloat(document.getElementById('vmax').value);
+        params.km = parseFloat(document.getElementById('km').value);
+        params.i = parseFloat(document.getElementById('concI').value);
+        params.ki = parseFloat(document.getElementById('ki').value);
+        params.type = document.getElementById('inhibitionType').value;
+
+        // Update Text Displays
+        document.getElementById('vmaxVal').innerText = params.vmax;
+        document.getElementById('kmVal').innerText = params.km;
+        document.getElementById('iVal').innerText = params.i;
+        document.getElementById('kiVal').innerText = params.ki;
+
+        // Draw
+        drawMM();
+        drawLB();
+        drawEH();
+    }
+
+    // --- Calculation Logic ---
+    function getRate(s, p) {
+        // Apparent Vmax and Km calculation
+        let v_app = p.vmax;
+        let k_app = p.km;
+        const alpha = 1 + (p.i / p.ki);
+
+        if (p.type === 'competitive') {
+            k_app = p.km * alpha;
+        } else if (p.type === 'uncompetitive') {
+            v_app = p.vmax / alpha;
+            k_app = p.km / alpha;
+        } else if (p.type === 'noncompetitive') {
+            v_app = p.vmax / alpha;
+            // km stays same
+        } else if (p.type === 'mixed') {
+            // Assuming alpha = alpha_prime for simplicity of "Non-comp", 
+            // but for Mixed let's assume Ki_prime > Ki (binds better to Free E)
+            // Mixed is complex, here we simulate a version where Vmax drops and Km increases
+            let alpha_prime = 1 + (p.i / (p.ki * 2)); // Different affinity
+            v_app = p.vmax / alpha_prime;
+            k_app = p.km * (alpha / alpha_prime);
+        }
+
+        return (v_app * s) / (k_app + s);
+    }
+
+    // --- Drawing Helpers ---
+    function clearCanvas(ctx, canvas) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // Fix resolution
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = canvas.offsetWidth * dpr;
+        canvas.height = canvas.offsetHeight * dpr;
+        ctx.scale(dpr, dpr);
+    }
+
+    function drawAxes(ctx, width, height, xLabel, yLabel, xMax, yMax) {
+        const padding = 40;
+        const w = width - padding * 2;
+        const h = height - padding * 2;
+
+        ctx.beginPath();
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 2;
+        // Y Axis
+        ctx.moveTo(padding, padding);
+        ctx.lineTo(padding, height - padding);
+        // X Axis
+        ctx.lineTo(width - padding, height - padding);
+        ctx.stroke();
+
+        ctx.font = "12px Arial";
+        ctx.fillStyle = "#666";
+        ctx.fillText("0", padding - 15, height - padding + 15);
+        ctx.fillText(xLabel, width - padding - 20, height - padding + 35);
+        ctx.fillText(yLabel, padding - 10, padding - 10);
+    }
+
+    // --- Plotting Functions ---
+
+    function drawMM() {
+        const canvas = document.getElementById('mmCanvas');
+        const w = canvas.offsetWidth;
+        const h = canvas.offsetHeight;
+        clearCanvas(mmCtx, canvas);
+        
+        // Scale factors
+        const xMax = 150; 
+        const yMax = 220;
+        const pad = 40;
+        const plotW = w - pad*2;
+        const plotH = h - pad*2;
+
+        drawAxes(mmCtx, w, h, "[S] Substrate", "Velocity (v)", xMax, yMax);
+
+        // Function to map coordinates
+        const mapX = (s) => pad + (s / xMax) * plotW;
+        const mapY = (v) => h - pad - (v / yMax) * plotH;
+
+        // Draw Reference (No Inhibitor)
+        mmCtx.beginPath();
+        mmCtx.strokeStyle = '#cbd5e1';
+        mmCtx.lineWidth = 3;
+        mmCtx.setLineDash([5, 5]);
+        for(let s=0; s<=xMax; s+=2) {
+            let v = (params.vmax * s) / (params.km + s);
+            if (s===0) mmCtx.moveTo(mapX(s), mapY(v));
+            else mmCtx.lineTo(mapX(s), mapY(v));
+        }
+        mmCtx.stroke();
+        mmCtx.setLineDash([]);
+
+        // Draw Active (With Inhibitor)
+        mmCtx.beginPath();
+        mmCtx.strokeStyle = '#2563eb';
+        mmCtx.lineWidth = 3;
+        for(let s=0; s<=xMax; s+=2) {
+            let v = getRate(s, params);
+            if (s===0) mmCtx.moveTo(mapX(s), mapY(v));
+            else mmCtx.lineTo(mapX(s), mapY(v));
+        }
+        mmCtx.stroke();
+    }
+
+    function drawLB() {
+        const canvas = document.getElementById('lbCanvas');
+        const w = canvas.offsetWidth;
+        const h = canvas.offsetHeight;
+        clearCanvas(lbCtx, canvas);
+        
+        const pad = 40;
+        const plotW = w - pad*2;
+        const plotH = h - pad*2;
+
+        // Ranges: 1/S from 0 to 0.2, 1/v from 0 to 0.1
+        const xMax = 0.15; // 1/[S]
+        const yMax = 0.06; // 1/v
+
+        drawAxes(lbCtx, w, h, "1 / [S]", "1 / v", xMax, yMax);
+
+        const mapX = (invS) => pad + (invS / xMax) * plotW;
+        const mapY = (invV) => h - pad - (invV / yMax) * plotH;
+
+        // We plot from s = large down to s = small (high 1/s)
+        const sStart = 1000;
+        const sEnd = 5; 
+
+        // Draw Reference
+        lbCtx.beginPath();
+        lbCtx.strokeStyle = '#cbd5e1';
+        lbCtx.lineWidth = 2;
+        lbCtx.setLineDash([5, 5]);
+        
+        let refV1 = (params.vmax * sStart) / (params.km + sStart);
+        let refV2 = (params.vmax * sEnd) / (params.km + sEnd);
+        lbCtx.moveTo(mapX(1/sStart), mapY(1/refV1));
+        lbCtx.lineTo(mapX(1/sEnd), mapY(1/refV2));
+        
+        // Extrapolate to intercepts (visual aid)
+        let refYInt = 1/params.vmax;
+        let refXInt = -1/params.km;
+        // Draw extrapolation manually if needed, but line segment is usually enough
+        lbCtx.stroke();
+        lbCtx.setLineDash([]);
+
+        // Draw Active
+        lbCtx.beginPath();
+        lbCtx.strokeStyle = '#2563eb';
+        lbCtx.lineWidth = 3;
+        
+        let v1 = getRate(sStart, params);
+        let v2 = getRate(sEnd, params);
+        
+        lbCtx.moveTo(mapX(1/sStart), mapY(1/v1));
+        lbCtx.lineTo(mapX(1/sEnd), mapY(1/v2));
+        lbCtx.stroke();
+    }
+
+    function drawEH() {
+        const canvas = document.getElementById('ehCanvas');
+        const w = canvas.offsetWidth;
+        const h = canvas.offsetHeight;
+        clearCanvas(ehCtx, canvas);
+
+        const pad = 40;
+        const plotW = w - pad*2;
+        const plotH = h - pad*2;
+
+        const xMax = 10; // v/[S]
+        const yMax = 220; // v
+
+        drawAxes(ehCtx, w, h, "v / [S]", "Velocity (v)", xMax, yMax);
+
+        const mapX = (vos) => pad + (vos / xMax) * plotW;
+        const mapY = (v) => h - pad - (v / yMax) * plotH;
+
+        // Draw Reference
+        ehCtx.beginPath();
+        ehCtx.strokeStyle = '#cbd5e1';
+        ehCtx.lineWidth = 2;
+        ehCtx.setLineDash([5, 5]);
+        // EH is linear: y = -Km*x + Vmax
+        // Pt 1: x=0, y=Vmax
+        // Pt 2: y=0, x=Vmax/Km
+        ehCtx.moveTo(mapX(0), mapY(params.vmax));
+        ehCtx.lineTo(mapX(params.vmax/params.km), mapY(0));
+        ehCtx.stroke();
+        ehCtx.setLineDash([]);
+
+        // Draw Active
+        // We need Apparent Vmax and Km
+        // To get them, we reverse calculate from two points
+        let vHigh = getRate(10000, params); // approx Vmax_app
+        let vLow = getRate(0.001, params); // very low
+        // Actually, let's use the logic from getRate to find V_app, K_app precisely
+        
+        // Hacky way to get active Vmax/Km without duplicating logic:
+        // Use the getRate function logic here or just sample points
+        let s1 = 10, s2 = 100;
+        let r1 = getRate(s1, params);
+        let r2 = getRate(s2, params);
+        // This draws the segment based on real data
+        ehCtx.beginPath();
+        ehCtx.strokeStyle = '#2563eb';
+        ehCtx.lineWidth = 3;
+        
+        // Draw a range of points
+        for (let s=1; s<500; s+=5) {
+            let v = getRate(s, params);
+            let vos = v/s;
+            if (s===1) ehCtx.moveTo(mapX(vos), mapY(v));
+            else ehCtx.lineTo(mapX(vos), mapY(v));
+        }
+        ehCtx.stroke();
+    }
+
+    // Init
+    update();
+
+</script>
+</body>
+</html>
